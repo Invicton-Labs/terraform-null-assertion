@@ -1,31 +1,26 @@
 variable "error_message" {
-  description = "The error message to display if the condition evaluates to `false`."
+  description = "The custom error message for a failed single assertion. Provide it together with `condition`."
   type        = string
   nullable    = true
   default     = null
 }
 
 variable "condition" {
-  description = "The condition to ensure is `true`."
+  description = "The single assertion that must evaluate to `true`. Use `assertions` for a list of conditions."
   type        = bool
   nullable    = true
   default     = null
   validation {
-    // We have to use var.error_message == "" to force the evaluation to wait
-    // until var.error_message is known. Otherwise, it can fail during the validation
-    // phase but won't output the proper error message.
-    // https://github.com/hashicorp/terraform/issues/35397
-    condition = var.condition == null ? true : (var.error_message == null ? true : (var.error_message == "" ? var.condition : var.condition))
-    error_message = var.condition == null ? "" : (
-      var.condition ? "" : (
-        var.error_message == null ? "" : "ASSERTION FAILURE: ${var.error_message}"
-      )
-    )
+    // Let the checked output report the failure if custom text is still unknown.
+    condition = var.condition == false ? (
+      var.error_message == null ? true : !can(var.error_message)
+    ) : true
+    error_message = var.error_message == null ? "" : "ASSERTION FAILURE: ${var.error_message}"
   }
 }
 
 variable "assertions" {
-  description = "A list of conditions and error message pairs to check. This is for use when you want to make multiple assertions with a single instance of this module."
+  description = "Conditions and custom error messages to check instead of the single assertion inputs. Entries and their fields must be non-null; an empty list passes."
   type = list(object({
     condition     = bool
     error_message = string
@@ -49,27 +44,28 @@ variable "assertions" {
     error_message = "Either the `condition` and `error_message` variables must be provided and the `assertions` variable must be `null`, or the `assertions` variable must be provided and the `condition` and `error_message` variables must be `null`. To check a single assertion, use `condition` and `error_message`; to check multiple assertions, use `assertions`."
   }
 
-  // Check that either there is no assertions list, or if there is,
-  // none of the conditions in it are false.
   validation {
-    // We pass this validation if `condition` or `error_message` are not null,
-    // so it throws the validation error about multiple vars being provided instead
-    // of actually checking the assertions in this variable.
-    condition = var.condition != null ? true : (
-      var.error_message != null ? true : (
-        var.assertions == null ? true : (
-          length([
-            for v in var.assertions :
-            false
-            if !v.condition
-          ]) == 0
-        )
-      )
+    condition = var.assertions == null ? true : !anytrue([
+      for assertion in var.assertions :
+      assertion == null ? true : anytrue([assertion.condition == null, assertion.error_message == null])
+    ])
+    error_message = "Each entry in `assertions` must be a non-null object with a non-null `condition` and `error_message`."
+  }
+
+  validation {
+    // Test the rendered text, not the number of failures. The output checks
+    // for known failures even when the full diagnostic cannot be assembled.
+    condition = var.assertions == null ? true : var.condition != null ? true : var.error_message != null ? true : (
+      join("\n\n", [
+        for assertion in var.assertions :
+        "ASSERTION FAILURE: ${assertion.error_message}"
+        if assertion == null ? false : assertion.condition == false ? assertion.error_message != null : false
+      ]) == ""
     )
     error_message = var.assertions == null ? "" : join("\n\n", [
-      for v in var.assertions :
-      "ASSERTION FAILURE: ${v.error_message}"
-      if !v.condition
+      for assertion in var.assertions :
+      "ASSERTION FAILURE: ${assertion.error_message}"
+      if assertion == null ? false : assertion.condition == false ? assertion.error_message != null : false
     ])
   }
 }
