@@ -1,20 +1,3 @@
-run "passing_assertions_with_unknown_messages" {
-  command = plan
-
-  module {
-    source = "./tests/deferred"
-  }
-
-  variables {
-    defer_condition = false
-  }
-
-  assert {
-    condition     = module.single.checked && module.batch.checked
-    error_message = "Passing conditions must not wait for their error messages."
-  }
-}
-
 run "targeted_consumer_waits_for_batch" {
   command = apply
 

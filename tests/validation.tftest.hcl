@@ -53,6 +53,29 @@ run "batch_fails" {
   expect_failures = [var.assertions]
 }
 
+run "batch_only_entry_fails" {
+  command = plan
+
+  variables {
+    assertions = [{ condition = false, error_message = "only batch failure" }]
+  }
+
+  expect_failures = [var.assertions]
+}
+
+run "batch_failure_before_passing_entry" {
+  command = plan
+
+  variables {
+    assertions = [
+      { condition = false, error_message = "first batch failure" },
+      { condition = true, error_message = "unused" },
+    ]
+  }
+
+  expect_failures = [var.assertions]
+}
+
 run "empty_batch_passes" {
   command = plan
 

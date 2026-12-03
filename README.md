@@ -27,7 +27,7 @@ ASSERTION FAILURE: This Terraform configuration can only be run on Unix-based ma
 
 ### Multiple Assertions
 
-Use `assertions` instead of `condition` and `error_message` to check a list in a single module instance. Each entry, its `condition`, and its `error_message` must be non-null. An empty list passes without checking anything.
+Use `assertions` instead of `condition` and `error_message` to check multiple conditions in a single module instance. Each entry, its `condition`, and its `error_message` must be non-null. An empty list passes without checking anything.
 
 ```
 module "assertion_of_validity" {
@@ -55,3 +55,5 @@ If no condition is known to be false but some are still unknown, the remaining c
 ## Tests
 
 From the module root, run `terraform init` and `terraform test`. The suite uses only Terraform's built-in provider and does not create external resources.
+
+The tests cover passing and failing single and batch assertions with conditions and error messages that are known or unknown during planning. Terraform tests can only expect failures from the root module, so failures involving plan-time unknown values are covered up to the point where the module must fail; see [tests/combinations.tftest.hcl](tests/combinations.tftest.hcl).
